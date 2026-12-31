@@ -197,10 +197,19 @@ function prepareScene(){
     }
     const sky=document.getElementById("stars");sky.replaceChildren(base);
     base.style.cssText="display:block;width:100%;height:100%;";
-    petals=Array.from({length:mobile?6:12},(_,i)=>({
-        offset:i/(mobile?6:12),duration:random(10,15),phase:Math.random(),
-        x:random(0,1.6),size:random(18,30),drift:random(1.1,1.6)
-    }));
+    // petals=Array.from({length:mobile?6:12},(_,i)=>({
+    //     offset:i/(mobile?10:18),duration:random(10,15),phase:Math.random(),
+    //     x:random(0,1.6),size:random(18,30),drift:random(1.1,1.6)
+    // }));
+
+    petals = Array.from({length:mobile?10:18},(_,i)=>({
+    offset:i/(mobile?10:18),
+    duration:random(10,15),
+    phase:Math.random(),
+    x:random(0,1.6),
+    size:random(18,30),
+    drift:random(1.1,1.6)
+}));
     resizeBuffer();
     drawScene();
 }
@@ -229,7 +238,7 @@ function createExplosion(x,y,color=colors[Math.floor(Math.random()*colors.length
     if(particles.length>limit)particles.splice(0,particles.length-limit);
 }
 function launchRandomRocket(){
-    if(!running||rockets.length>=(mobile?3:5))return;
+    if(!running||rockets.length>=(mobile?4:6))return;
     const side=Math.random()<.5;
     const x=width*(side?random(.20,.28):random(.72,.80)),y=random(height*.17,height*.43);
     const color=Math.random()<.4?gold:colors[Math.floor(Math.random()*colors.length)];
@@ -237,7 +246,20 @@ function launchRandomRocket(){
 }
 function update(dt){
     elapsedScene+=dt;
-    if(elapsedScene>nextRocket){launchRandomRocket();nextRocket=elapsedScene+random(mobile?1.45:1.05,mobile?2.05:1.65)/quality;}
+    if (elapsedScene > nextRocket) {
+
+    // Số quả pháo bắn đồng thời
+    const count = mobile ? 3 : 4;
+
+    for (let i = 0; i < count; i++) {
+        launchRandomRocket();
+    }
+
+    // Khoảng cách giữa các lượt bắn
+    nextRocket = elapsedScene +
+        random(mobile ? 1.45 : 1.05,
+               mobile ? 2.05 : 1.65) / quality;
+}
     if(elapsedScene>nextMeteor){meteor={x:random(-width*.1,width*.55),y:random(0,height*.28),age:0};nextMeteor=elapsedScene+random(4,7);}
     if(meteor){meteor.age+=dt;meteor.x+=dt*230;meteor.y+=dt*105;if(meteor.age>1.5)meteor=null;}
     for(let i=rockets.length-1;i>=0;i--){

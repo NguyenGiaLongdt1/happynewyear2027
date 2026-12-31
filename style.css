@@ -2173,3 +2173,69 @@ body:has(dialog[open]) {overflow:hidden}
 .cloud-extra-left, .cloud-extra-right {
     opacity: .43;
 }
+/* ========================================
+   LỜI NHẮN CHÀO NĂM MỚI
+======================================== */
+
+.description {
+    max-width: 620px;
+    margin-inline: auto;
+    margin-bottom: 28px;
+    padding: 0 12px;
+
+    font-family: 'Montserrat', sans-serif;
+    font-size: clamp(14px, 3.5vw, 18px);
+    font-style: italic;
+    font-weight: 400;
+
+    line-height: 1.8;
+    letter-spacing: 0.3px;
+    text-align: center;
+    text-wrap: balance;
+}
+
+/* Dòng chữ thứ nhất */
+.description-main {
+    display: block;
+
+    color: #f5dda0;
+    font-weight: 500;
+    font-style: italic;
+}
+
+/* Dòng chữ thứ hai */
+.description-sub {
+    display: block;
+
+    color: #d2d8ea;
+    font-size: 0.95em;
+    font-weight: 400;
+    font-style: italic;
+
+    margin-top: 4px;
+}
+
+/* Responsive điện thoại */
+@media (max-width: 600px) {
+    .description {
+        font-size: clamp(12px, 3.4vw, 15px);
+        line-height: 1.7;
+        letter-spacing: 0.1px;
+
+        padding: 0 8px;
+        margin-bottom: 24px;
+    }
+
+    .description-sub {
+        margin-top: 2px;
+    }
+}
+
+/* Điện thoại xoay ngang */
+@media (orientation: landscape) and (max-height: 540px) {
+    .description {
+        font-size: 12px;
+        line-height: 1.5;
+        margin-bottom: 8px;
+    }
+}
