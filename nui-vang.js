@@ -360,26 +360,6 @@
     document.body.append(landscape);
 
     // ========================================
-    // 6. TẠO HẠT BỤI VÀNG
-    // ========================================
-
-    for (let i = 0; i < (innerWidth < 600 ? 14 : 26); i++) {
-
-        const dot = document.createElement('i');
-
-        dot.style.left =
-            Math.random() * 100 + '%';
-
-        dot.style.bottom =
-            Math.random() * 35 + '%';
-
-        dot.style.animationDelay =
-            -Math.random() * 6 + 's';
-
-        landscape.append(dot);
-    }
-
-    // ========================================
     // 7. TỰ ĐỘNG CĂN CHỈNH CHIỀU CAO NÚI
     // ========================================
 

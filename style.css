@@ -2040,7 +2040,7 @@ body:has(dialog[open]) {overflow:hidden}
 } */
 
 .guardian svg {
-    transform: translateY(-8px) scale(1.35);
+    transform: translateY(-8px) scale(1.45);
     transform-origin: center center;
 }
 
@@ -2118,3 +2118,31 @@ body:has(dialog[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce) {
     #nui-vang::after {animation:none}
 }
+
+/* ===== V9: Mobile-first, chỉ Canvas vẽ động thường xuyên ===== */
+#stars {animation:none!important}
+#fireworks {pointer-events:none;z-index:1}
+.cloud-sky,.cloud-sky *, .tet-decoration,.tet-decoration *,
+.container,.container *, .designer-credit,.designer-credit *,
+#nui-vang,#nui-vang *,#nui-vang::after,.petals,.petals * {
+    animation:none!important;
+    will-change:auto!important;
+}
+.canvas-clouds .cloud-sky {visibility:hidden}
+.sky-cloud {transform:none!important;filter:none!important;transition:none!important}
+.cloud-right,.cloud-small-right,.cloud-extra-right {transform:scaleX(-1)!important}
+.tet-decoration {z-index:2}
+.guardian .trace,.wish-shine,.petals,#nui-vang i {display:none!important}
+.moon {transition:opacity .35s ease-out;filter:none!important}
+.year span {filter:none; text-shadow:none}
+.star {box-shadow:none}
+.gift-card[open] {animation:v9-reveal .18s ease-out}
+.gift-card .raise,.gift-card .trace,.gift-card .message {animation:none!important}
+.gift-card .trace {display:none}
+.gift-card::backdrop {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@keyframes v9-reveal {from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.gift-card[open]{animation:none}}
+/* Hiệu ứng xuất hiện linh vật trong thiệp chỉ chạy một lần khi mở. */
+.gift-card[open] .crest {animation:v9-crest .32s ease-out both}
+@keyframes v9-crest {from{opacity:.3;transform:translateY(10px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.gift-card[open] .crest{animation:none}}
