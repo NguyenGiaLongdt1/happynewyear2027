@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Happy New Year 2027</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Bầu trời sao -->
+    <div id="stars"></div>
+    
+    <!-- MÂY CỔ PHONG -->
+<div class="cloud-sky" aria-hidden="true">
+
+    <!-- Khai báo mẫu mây -->
+    <svg width="0" height="0" style="position:absolute">
+        <defs>
+
+            <linearGradient id="cloudGold" x1="0%" y1="0%"
+                            x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#b67b24"/>
+                <stop offset="45%" stop-color="#ffe6a0"/>
+                <stop offset="75%" stop-color="#e6b453"/>
+                <stop offset="100%" stop-color="#99651d"/>
+            </linearGradient>
+
+            <linearGradient id="cloudFill" x1="0%" y1="0%"
+                            x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#32496e"
+                      stop-opacity="0.8"/>
+                <stop offset="100%" stop-color="#101c38"
+                      stop-opacity="0.15"/>
+            </linearGradient>
+
+            <symbol id="asianCloud" viewBox="0 0 400 160">
+
+                <!-- Thân mây -->
+                <path
+                    d="M5 120
+                       C35 120 45 95 80 100
+                       C65 65 110 43 140 65
+                       C135 25 190 5 220 35
+                       C245 10 300 30 295 65
+                       C335 45 370 75 350 105
+                       C375 100 390 110 398 120
+                       Z"
+                    fill="url(#cloudFill)"
+                />
+
+                <!-- Viền mây chính -->
+                <path
+                    d="M5 120
+                       C35 120 45 95 80 100
+                       C65 65 110 43 140 65
+                       C135 25 190 5 220 35
+                       C245 10 300 30 295 65
+                       C335 45 370 75 350 105
+                       C375 100 390 110 398 120"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                />
+
+                <!-- Họa tiết xoắn lớn -->
+                <path
+                    d="M140 65
+                       C170 95 220 70 195 45
+                       C175 30 155 55 175 65
+                       C185 70 190 60 183 56"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                />
+
+                <!-- Họa tiết xoắn bên phải -->
+                <path
+                    d="M295 65
+                       C280 100 235 85 245 60
+                       C255 40 280 55 267 68
+                       C260 75 254 65 260 61"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                />
+
+                <!-- Họa tiết xoắn bên trái -->
+                <path
+                    d="M80 100
+                       C110 115 135 85 112 75
+                       C95 68 89 87 102 90"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                />
+
+                <!-- Dải mây phía dưới -->
+                <path
+                    d="M15 125
+                       H165
+                       C195 125 205 100 180 95
+                       C158 90 150 115 170 115
+                       C182 115 180 105 173 105"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                />
+
+                <path
+                    d="M210 125
+                       H340
+                       C365 125 375 140 350 145
+                       H255"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                />
+
+                <path
+                    d="M55 140 H195"
+                    fill="none"
+                    stroke="url(#cloudGold)"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                />
+
+            </symbol>
+
+        </defs>
+    </svg>
+
+    <!-- Mây lớn bên trái -->
+    <svg class="sky-cloud cloud-left"
+         viewBox="0 0 400 160">
+        <use href="#asianCloud"/>
+    </svg>
+
+    <!-- Mây lớn bên phải -->
+    <svg class="sky-cloud cloud-right"
+         viewBox="0 0 400 160">
+        <use href="#asianCloud"/>
+    </svg>
+
+    <!-- Mây nhỏ bên trái -->
+    <svg class="sky-cloud cloud-small-left"
+         viewBox="0 0 400 160">
+        <use href="#asianCloud"/>
+    </svg>
+
+    <!-- Mây nhỏ bên phải -->
+    <svg class="sky-cloud cloud-small-right"
+         viewBox="0 0 400 160">
+        <use href="#asianCloud"/>
+    </svg>
+
+
+
+
+
+
+<!-- Mây bổ sung bên trái -->
+<svg class="sky-cloud cloud-extra-left"
+     viewBox="0 0 400 160">
+    <use href="#asianCloud"/>
+</svg>
+
+<!-- Mây bổ sung bên phải -->
+<svg class="sky-cloud cloud-extra-right"
+     viewBox="0 0 400 160">
+    <use href="#asianCloud"/>
+</svg>
+
+
+
+
+</div>
+
+<!-- Trang trí đèn lồng và dây pháo -->
+<div class="tet-decoration" aria-hidden="true">
+
+    <div class="decoration-left">
+        <div class="hanging-lantern"></div>
+        <div class="firecracker-string"></div>
+    </div>
+
+    <div class="decoration-right">
+        <div class="hanging-lantern"></div>
+        <div class="firecracker-string"></div>
+    </div>
+
+</div>
+
+
+
+
+    <div class="moon">
+    <div class="moon-crater crater-1"></div>
+    <div class="moon-crater crater-2"></div>
+    <div class="moon-crater crater-3"></div>
+    </div>
+
+    <!-- Pháo hoa -->
+    <canvas id="fireworks"></canvas>
+
+    <!-- Nội dung chính -->
+    <main class="container">
+
+        <div class="guardian">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="242 54 260 232" role="img" aria-label="Dê vàng ngẩng đầu chào năm mới">
+ <defs>
+  <linearGradient id="homegold" x1=".05" x2=".8" y2=".93">
+   <stop stop-color="#b87522"/><stop offset=".21" stop-color="#fff3b5"/>
+   <stop offset=".48" stop-color="#f6b743"/><stop offset=".7" stop-color="#ffeb9e"/><stop offset="1" stop-color="#bc7225"/>
+  </linearGradient>
+  <linearGradient id="homefade" x2=".2" y2="1">
+   <stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="homecut" maskUnits="userSpaceOnUse" x="242" y="54" width="260" height="240" style="mask-type:luminance">
+   <rect x="242" y="54" width="260" height="240" fill="url(#homefade)"/>
+   <g fill="black">
+    <!-- Vân sừng -->
+    <path d="M340 78L358 98L346 77ZM358 69L374 93L364 68ZM378 63L384 86L382 63ZM398 64L396 82L402 64ZM418 68L408 85L422 69ZM435 78L421 92L439 81ZM446 93L431 101L450 96ZM450 109L435 112L451 112ZM446 124L433 122L445 127Z"/>
+    <path d="M322 83L335 87L325 80ZM328 73L340 79L330 70ZM335 66L344 71L337 62Z"/>
+    <!-- Mắt, tai, bờm và các nét chạm -->
+    <path d="M325 104Q330 98 341 103Q338 108 325 104M296 109Q299 103 304 105L299 106L300 109ZM294 115Q299 112 308 114L295 117Z"/>
+    <path d="M350 110Q364 99 379 104Q366 103 357 108L368 110Q360 110 350 110M321 123Q333 132 352 126Q337 128 321 123"/>
+    <path d="M348 129Q364 145 343 168Q357 148 348 129M354 139Q362 147 353 160Q357 150 354 139M363 157C366 183 331 171 339 195C325 174 361 177 363 157M369 161C371 182 351 176 345 190C347 177 368 177 369 161"/>
+    <path d="M357 195Q378 191 382 218Q372 198 357 195M376 199Q391 205 388 225Q384 207 376 199"/>
+    <path d="M310 211Q323 228 347 233Q335 228 333 223Q349 229 356 239Q350 229 340 222Q324 210 310 211Z"/>
+    <path d="M290 210L293 230L305 241L306 246L298 241L294 249L287 244L285 217Z"/>
+    <path d="M304 187C294 177 288 188 296 197Q298 204 294 221Q294 207 293 199C283 180 303 178 304 187M301 186Q297 184 297 189Q297 193 302 190Q295 191 301 186"/>
+    <path d="M358 244Q386 272 425 269Q389 276 358 244M306 233L315 246L312 250L303 236Z"/>
+    <path d="M414 221Q429 227 432 250Q422 244 414 221M423 220Q441 229 441 247Q432 228 423 220M431 218Q449 227 450 241Z"/>
+   </g>
+   <g stroke="black" fill="none" stroke-linecap="round">
+    <path stroke-width="3.6" d="M369 218C353 229 350 198 366 203C384 207 372 250 428 262M407 210C403 194 380 205 400 218Q412 224 427 214"/>
+    <path stroke-width="2.4" d="M404 208Q397 204 399 211Q403 217 410 211M457 265C425 242 477 240 465 256"/>
+   </g>
+  </mask>
+ </defs>
+ <g class="raise">
+  <g mask="url(#homecut)" fill="url(#homegold)">
+   <!-- Sừng phía xa và sừng cong chính -->
+   <path d="M319 98Q327 72 346 61L339 73Q373 55 403 68L347 98Z"/>
+   <path d="M334 94C351 48 461 58 447 115Q444 129 429 135C455 91 385 70 352 104Z"/>
+   <!-- Dáng dê vươn mình, hai chân trước gập -->
+   <path d="M295 113Q293 98 311 98L333 93L349 97L342 87L354 98L349 88L358 103Q370 96 390 98Q379 115 364 113L380 121L365 119Q382 125 389 134L368 125Q387 135 392 143L372 133Q391 146 396 153L378 142Q395 157 401 164L383 154L407 178L389 166L418 184L393 178Q407 187 422 191L401 190Q428 212 480 228L456 225Q476 234 485 248L463 239Q484 254 487 269L469 260L483 293L433 288Q388 279 372 262L375 270Q351 257 344 235Q325 228 309 213L319 231L311 235L299 224Q294 217 297 205L292 194Q289 179 301 181L343 205Q316 189 327 166L321 171L329 157L322 160Q337 143 326 130L311 125Q314 135 322 140L311 135L315 142Q306 138 305 125Q294 121 295 113Z"/>
+   <path d="M305 211Q321 214 351 208L357 249L324 236L307 226L305 236L297 231L289 225Q285 213 297 212ZM290 211Q270 212 284 233L290 226ZM312 234Q321 245 325 257L312 252L306 243ZM296 240L305 248L313 253L319 258L322 254L338 278L307 265Z"/>
+  </g>
+  <path class="trace" pathLength="1" d="M336 94C351 48 461 58 447 115Q444 129 429 135" fill="none" stroke="#fff8c6" stroke-width="2"/>
+ </g>
+</svg>
+
+        </div>
+        <h1>Happy New Year</h1>
+
+        <div class="year">
+            <span>2</span>
+            <span>0</span>
+            <span>2</span>
+            <span>7</span>
+        </div>
+
+        <p class="description">
+            Khép lại một hành trình, mở ra một chương mới
+            <br>
+            với những điều tốt đẹp đang chờ phía trước.
+        </p>
+
+        <!-- Đếm ngược -->
+        <div class="countdown" id="countdown">
+
+            <div class="time-box">
+                <span id="days">00</span>
+                <small>NGÀY</small>
+            </div>
+
+            <div class="time-box">
+                <span id="hours">00</span>
+                <small>GIỜ</small>
+            </div>
+
+            <div class="time-box">
+                <span id="minutes">00</span>
+                <small>PHÚT</small>
+            </div>
+
+            <div class="time-box">
+                <span id="seconds">00</span>
+                <small>GIÂY</small>
+            </div>
+
+        </div>
+
+        <div class="actions">
+
+    <button class="wish-button" id="openGift"
+            aria-haspopup="dialog">
+
+        <span class="wish-shine"></span>
+
+        <span class="wish-star">✦</span>
+
+        <svg class="wish-icon"
+             width="24"
+             height="24"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.5"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true">
+
+            <rect x="2" y="5"
+                  width="20" height="14"
+                  rx="2.5"/>
+
+            <path d="M3 6L12 13L21 6"/>
+
+            <path d="M3 18L9 12"/>
+
+            <path d="M21 18L15 12"/>
+
+        </svg>
+
+        <span class="wish-label">
+            Thông điệp năm mới
+        </span>
+
+        <span class="wish-star">✦</span>
+
+    </button>
+
+</div>
+    </main>
+    <div class="petals" aria-hidden="true"></div>
+    <dialog class="gift-card" id="giftModal" aria-labelledby="title" aria-describedby="wishText">
+        <button class="close-btn" id="closeGift" aria-label="Đóng thiệp">×</button>
+        <div class="crest">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="242 54 260 232" role="img" aria-label="Dê vàng ngẩng đầu chào năm mới">
+ <defs>
+  <linearGradient id="cardgold" x1=".05" x2=".8" y2=".93">
+   <stop stop-color="#b87522"/><stop offset=".21" stop-color="#fff3b5"/>
+   <stop offset=".48" stop-color="#f6b743"/><stop offset=".7" stop-color="#ffeb9e"/><stop offset="1" stop-color="#bc7225"/>
+  </linearGradient>
+  <linearGradient id="cardfade" x2=".2" y2="1">
+   <stop offset=".76" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="cardcut" maskUnits="userSpaceOnUse" x="242" y="54" width="260" height="240" style="mask-type:luminance">
+   <rect x="242" y="54" width="260" height="240" fill="url(#cardfade)"/>
+   <g fill="black">
+    <!-- Vân sừng -->
+    <path d="M340 78L358 98L346 77ZM358 69L374 93L364 68ZM378 63L384 86L382 63ZM398 64L396 82L402 64ZM418 68L408 85L422 69ZM435 78L421 92L439 81ZM446 93L431 101L450 96ZM450 109L435 112L451 112ZM446 124L433 122L445 127Z"/>
+    <path d="M322 83L335 87L325 80ZM328 73L340 79L330 70ZM335 66L344 71L337 62Z"/>
+    <!-- Mắt, tai, bờm và các nét chạm -->
+    <path d="M325 104Q330 98 341 103Q338 108 325 104M296 109Q299 103 304 105L299 106L300 109ZM294 115Q299 112 308 114L295 117Z"/>
+    <path d="M350 110Q364 99 379 104Q366 103 357 108L368 110Q360 110 350 110M321 123Q333 132 352 126Q337 128 321 123"/>
+    <path d="M348 129Q364 145 343 168Q357 148 348 129M354 139Q362 147 353 160Q357 150 354 139M363 157C366 183 331 171 339 195C325 174 361 177 363 157M369 161C371 182 351 176 345 190C347 177 368 177 369 161"/>
+    <path d="M357 195Q378 191 382 218Q372 198 357 195M376 199Q391 205 388 225Q384 207 376 199"/>
+    <path d="M310 211Q323 228 347 233Q335 228 333 223Q349 229 356 239Q350 229 340 222Q324 210 310 211Z"/>
+    <path d="M290 210L293 230L305 241L306 246L298 241L294 249L287 244L285 217Z"/>
+    <path d="M304 187C294 177 288 188 296 197Q298 204 294 221Q294 207 293 199C283 180 303 178 304 187M301 186Q297 184 297 189Q297 193 302 190Q295 191 301 186"/>
+    <path d="M358 244Q386 272 425 269Q389 276 358 244M306 233L315 246L312 250L303 236Z"/>
+    <path d="M414 221Q429 227 432 250Q422 244 414 221M423 220Q441 229 441 247Q432 228 423 220M431 218Q449 227 450 241Z"/>
+   </g>
+   <g stroke="black" fill="none" stroke-linecap="round">
+    <path stroke-width="3.6" d="M369 218C353 229 350 198 366 203C384 207 372 250 428 262M407 210C403 194 380 205 400 218Q412 224 427 214"/>
+    <path stroke-width="2.4" d="M404 208Q397 204 399 211Q403 217 410 211M457 265C425 242 477 240 465 256"/>
+   </g>
+  </mask>
+ </defs>
+ <g class="raise">
+  <g mask="url(#cardcut)" fill="url(#cardgold)">
+   <!-- Sừng phía xa và sừng cong chính -->
+   <path d="M319 98Q327 72 346 61L339 73Q373 55 403 68L347 98Z"/>
+   <path d="M334 94C351 48 461 58 447 115Q444 129 429 135C455 91 385 70 352 104Z"/>
+   <!-- Dáng dê vươn mình, hai chân trước gập -->
+   <path d="M295 113Q293 98 311 98L333 93L349 97L342 87L354 98L349 88L358 103Q370 96 390 98Q379 115 364 113L380 121L365 119Q382 125 389 134L368 125Q387 135 392 143L372 133Q391 146 396 153L378 142Q395 157 401 164L383 154L407 178L389 166L418 184L393 178Q407 187 422 191L401 190Q428 212 480 228L456 225Q476 234 485 248L463 239Q484 254 487 269L469 260L483 293L433 288Q388 279 372 262L375 270Q351 257 344 235Q325 228 309 213L319 231L311 235L299 224Q294 217 297 205L292 194Q289 179 301 181L343 205Q316 189 327 166L321 171L329 157L322 160Q337 143 326 130L311 125Q314 135 322 140L311 135L315 142Q306 138 305 125Q294 121 295 113Z"/>
+   <path d="M305 211Q321 214 351 208L357 249L324 236L307 226L305 236L297 231L289 225Q285 213 297 212ZM290 211Q270 212 284 233L290 226ZM312 234Q321 245 325 257L312 252L306 243ZM296 240L305 248L313 253L319 258L322 254L338 278L307 265Z"/>
+  </g>
+  <path class="trace" pathLength="1" d="M336 94C351 48 461 58 447 115Q444 129 429 135" fill="none" stroke="#fff8c6" stroke-width="2"/>
+ </g>
+</svg>
+
+
+        </div>
+        <div class="message">
+            <div class="signature">✦　HAPPY NEW YEAR 2027　✦</div>
+            <h2 id="title">Lời chúc năm mới</h2>
+            <div id="wishText" tabindex="0" role="region" aria-label="Lời chúc năm mới">
+                <p>Một năm nữa lại lặng lẽ đi qua. Có những điều đã trở thành kỷ niệm, có những người đã trở thành một phần đáng nhớ trong hành trình của chúng ta và cũng có những ước mơ vẫn đang chờ ngày được thực hiện.</p>
+                <p>Cảm ơn bạn vì đã luôn nỗ lực, ngay cả trong những ngày chẳng ai nhìn thấy sự cố gắng ấy. Mong bạn có thể khép lại năm cũ với một trái tim nhẹ nhàng, mang theo những điều tốt đẹp và để những muộn phiền ở lại phía sau.</p>
+                <p>Bước sang năm 2027, chúc bạn có những ngày tháng thật đáng sống, được làm điều mình thích, ở bên những người mình thương, đi đến những nơi mình muốn và từng bước trở thành phiên bản mà chính mình từng ao ước.</p>
+                <p>Mong rằng khi nhìn lại vào một ngày cuối năm sau, bạn sẽ có thể mỉm cười và nói rằng: <em>“Thật may mắn vì mình đã có một năm tuyệt vời đến thế.”</em></p>
+            </div>
+            <div class="ornament" aria-hidden="true">Cuộn để đọc tiếp ↓</div>
+        </div>
+    </dialog>
+
+    <!-- Chữ ký cá nhân -->
+<footer class="designer-credit">
+
+    <span class="credit-star">✦</span>
+
+    <span class="credit-label">
+        Designed by
+    </span>
+
+    <span class="credit-name">
+        Lion
+    </span>
+
+    <span class="credit-star">✦</span>
+
+</footer>
+
+    <script src="script.js"></script>
+    <script src="nui-vang.js"></script>
+</body>
+</html>
