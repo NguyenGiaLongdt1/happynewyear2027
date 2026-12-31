@@ -2149,3 +2149,27 @@ body:has(dialog[open]) {overflow:hidden}
 @media(prefers-reduced-motion:reduce){
     *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+/* Mây cổ phong: viền SVG sắc nét cả khi thu nhỏ trên điện thoại. */
+#asianCloud path[stroke] {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.05px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#asianCloud path[stroke-width="2.5"] {
+    stroke-width: 1.55px;
+}
+#asianCloud path[stroke-width="1.5"] {
+    stroke-width: .8px;
+}
+/* Giữ nét vàng rõ hơn, không tăng blur hoặc bóng động. */
+.cloud-left, .cloud-right {
+    opacity: .78;
+}
+.cloud-small-left, .cloud-small-right {
+    opacity: .52;
+}
+.cloud-extra-left, .cloud-extra-right {
+    opacity: .43;
+}
