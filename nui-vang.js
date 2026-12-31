@@ -178,7 +178,7 @@
                 stroke-dasharray: 4 96;
 
                 animation:
-                    nv-flow 17s linear infinite;
+                    nv-flow 17s ease-in-out infinite;
             }
 
             /* Hạt bụi vàng */
@@ -208,7 +208,7 @@
             @keyframes nv-flow {
 
                 to {
-                    stroke-dashoffset: -100;
+                    opacity: .15;
                 }
             }
 
@@ -363,7 +363,7 @@
     // 6. TẠO HẠT BỤI VÀNG
     // ========================================
 
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (innerWidth < 600 ? 14 : 26); i++) {
 
         const dot = document.createElement('i');
 

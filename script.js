@@ -5,26 +5,35 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const starsContainer = document.getElementById("stars");
 
-for (let i = 0; i < (innerWidth < 600 ? 75 : 160); i++) {
-
-    const star = document.createElement("div");
-
-    star.classList.add("star");
-
-    const size = Math.random() * 2.5 + 1;
-
-    star.style.width = size + "px";
-    star.style.height = size + "px";
-
-    star.style.left = Math.random() * 100 + "%";
-    star.style.top = Math.random() * 100 + "%";
-
-    star.style.animationDelay = Math.random() * 5 + "s";
-    star.style.animationDuration = Math.random() * 3 + 2 + "s";
-
-    starsContainer.appendChild(star);
+// Một lớp sao tĩnh được vẽ sẵn, chỉ một số sao nhấp nháy.
+const starSeed = Array.from({length:innerWidth<600?58:110},()=>({
+    x:Math.random(),y:Math.random(),size:Math.random()*2.5+1,
+    opacity:.3+Math.random()*.6,delay:Math.random()*5
+}));
+const staticStars=document.createElement("canvas");
+staticStars.style.cssText="position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+starsContainer.append(staticStars);
+function paintStars() {
+    const w=innerWidth,h=innerHeight;
+    staticStars.width=w;staticStars.height=h;
+    const g=staticStars.getContext("2d");
+    for(const s of starSeed.slice(12)) {
+        const x=s.x*w,y=s.y*h,r=s.size*.65;
+        g.globalAlpha=s.opacity;
+        g.fillStyle="#fff";g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+    }
 }
-
+paintStars();
+let starResize;
+window.addEventListener("resize",()=>{clearTimeout(starResize);starResize=setTimeout(paintStars,120);});
+starSeed.slice(0,12).forEach(s=>{
+    const star=document.createElement("div");
+    star.className="star";star.style.width=star.style.height=s.size+"px";
+    star.style.left=s.x*100+"%";star.style.top=s.y*100+"%";
+    star.style.animationDelay=-s.delay+"s";
+    star.style.animationDuration=(s.delay+2)+"s";
+    starsContainer.append(star);
+});
 
 // ========================================
 // 2. KHỞI TẠO CANVAS PHÁO HOA
@@ -32,245 +41,169 @@ for (let i = 0; i < (innerWidth < 600 ? 75 : 160); i++) {
 
 const canvas = document.getElementById("fireworks");
 const ctx = canvas.getContext("2d");
+const mobile = matchMedia("(max-width: 600px)").matches || matchMedia("(pointer: coarse)").matches;
+let particles = [], rockets = [];
+let width = 1, height = 1, quality = 1;
+let frameId = 0, lastFrame = 0, lastRocket = 0;
+let sampleMs = 0, sampleFrames = 0, slowWindows = 0;
+let running = false, hadEffects = false;
 
-let particles = [];
-let rockets = [];
+const colors = ["#FFD700","#FF4D6D","#00E5FF","#FF8C00","#C77DFF","#00FF99","#FFFFFF","#FF69B4"];
+function randomColor() { return colors[Math.floor(Math.random() * colors.length)]; }
 
+// Vẽ trước từng hạt nhỏ, tái sử dụng ảnh thay cho arc/save/restore mỗi frame.
+const sprites = new Map();
+function sprite(color) {
+    if (!sprites.has(color)) {
+        const c = document.createElement("canvas");
+        c.width = c.height = 24;
+        const g = c.getContext("2d");
+        const glow = g.createRadialGradient(12,12,1,12,12,12);
+        glow.addColorStop(0,color);
+        glow.addColorStop(.38,color + "e0");
+        glow.addColorStop(.62,color + "44");
+        glow.addColorStop(1,color + "00");
+        g.fillStyle = glow;
+        g.fillRect(0,0,24,24);
+        sprites.set(color,c);
+    }
+    return sprites.get(color);
+}
 function resizeCanvas() {
-
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const scale = Math.min(mobile ? .85 : 1, Math.sqrt(850000/(width*height))) * quality;
+    canvas.width = Math.max(1,Math.round(width*scale));
+    canvas.height = Math.max(1,Math.round(height*scale));
+    ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
 }
-
 resizeCanvas();
-
-window.addEventListener("resize", resizeCanvas);
-
-const colors = [
-    "#FFD700",
-    "#FF4D6D",
-    "#00E5FF",
-    "#FF8C00",
-    "#C77DFF",
-    "#00FF99",
-    "#FFFFFF",
-    "#FF69B4"
-];
-
-function randomColor() {
-    return colors[Math.floor(Math.random() * colors.length)];
+let resizeTimer;
+window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resizeCanvas,120);
+});
+function capParticles() {
+    const max = Math.floor((mobile ? 450 : 1000)*quality);
+    if (particles.length > max) particles.splice(0,particles.length-max);
 }
-
-
-// ========================================
-// 3. HẠT PHÁO HOA
-// ========================================
-
 class Particle {
-
-    constructor(x, y, color) {
-
-        this.x = x;
-        this.y = y;
-
-        this.color = color;
-
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 6 + 1;
-
-        this.vx = Math.cos(angle) * speed;
-        this.vy = Math.sin(angle) * speed;
-
-        this.alpha = 1;
-        this.gravity = 0.045;
-        this.friction = 0.98;
-
-        this.decay = Math.random() * 0.012 + 0.008;
-
-        this.size = Math.random() * 2 + 1;
+    constructor(x,y,color) {
+        this.x=x;this.y=y;
+        this.image=sprite(color);
+        const angle=Math.random()*Math.PI*2, speed=Math.random()*6+1;
+        this.vx=Math.cos(angle)*speed;this.vy=Math.sin(angle)*speed;
+        this.alpha=1;this.gravity=.045;this.friction=.98;
+        this.decay=Math.random()*.012+.008;this.size=Math.random()*2+1;
     }
-
-    update() {
-
-        this.vx *= this.friction;
-        this.vy *= this.friction;
-
-        this.vy += this.gravity;
-
-        this.x += this.vx;
-        this.y += this.vy;
-
-        this.alpha -= this.decay;
+    update(dt) {
+        const drag=Math.pow(this.friction,dt);
+        this.vx*=drag;this.vy=this.vy*drag+this.gravity*dt;
+        this.x+=this.vx*dt;this.y+=this.vy*dt;
+        this.alpha-=this.decay*dt;
     }
-
     draw() {
-
-        ctx.save();
-
-        ctx.globalAlpha = Math.max(this.alpha, 0);
-
-        ctx.beginPath();
-
-        ctx.arc(
-            this.x,
-            this.y,
-            this.size,
-            0,
-            Math.PI * 2
-        );
-
-        ctx.fillStyle = this.color;
-        ctx.fill();
-
-        ctx.restore();
+        const r=this.size*1.55,d=r*2;
+        ctx.globalAlpha=Math.max(0,this.alpha);
+        ctx.drawImage(this.image,this.x-r,this.y-r,d,d);
     }
 }
-
-
-// ========================================
-// 4. TÊN LỬA BAY LÊN
-// ========================================
-
 class Rocket {
-
-    constructor(targetX, targetY) {
-
-        this.x = targetX + Math.random() * 100 - 50;
-        this.y = canvas.height;
-
-        this.targetX = targetX;
-        this.targetY = targetY;
-
-        this.color = randomColor();
-
-        this.speed = Math.random() * 4 + 8;
-
-        this.exploded = false;
+    constructor(x,y) {
+        this.x=x+Math.random()*100-50;this.y=height;
+        this.targetX=x;this.targetY=y;this.color=randomColor();
+        this.speed=Math.random()*4+8;this.exploded=false;
+        this.image=sprite(this.color);
     }
-
-    update() {
-
-        this.y -= this.speed;
-
-        this.x += (this.targetX - this.x) * 0.06;
-
-        if (this.y <= this.targetY) {
-
-            createExplosion(
-                this.targetX,
-                this.targetY,
-                this.color
-            );
-
-            this.exploded = true;
+    update(dt) {
+        this.y-=this.speed*dt;
+        this.x+=(this.targetX-this.x)*(1-Math.pow(.94,dt));
+        if(this.y<=this.targetY) {
+            createExplosion(this.targetX,this.targetY,this.color);
+            this.exploded=true;
         }
     }
-
     draw() {
-
-        ctx.save();
-
-        ctx.beginPath();
-
-        ctx.moveTo(this.x, this.y);
-        ctx.lineTo(this.x, this.y + 25);
-
-        ctx.strokeStyle = this.color;
-        ctx.lineWidth = 2;
-
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = this.color;
-
-        ctx.stroke();
-
-        ctx.restore();
+        ctx.globalAlpha=.75;
+        ctx.drawImage(this.image,this.x-3,this.y-5,6,32);
+        ctx.globalAlpha=1;
+        ctx.drawImage(this.image,this.x-3,this.y-4,6,8);
     }
 }
-
-
-// ========================================
-// 5. TẠO VỤ NỔ PHÁO HOA
-// ========================================
-
-function createExplosion(x, y, color = randomColor()) {
-
-    const amount = window.innerWidth < 600 ? 55 : 100;
-
-    for (let i = 0; i < amount; i++) {
-
-        particles.push(
-            new Particle(x, y, color)
-        );
-    }
-
-    // Giới hạn số hạt để tránh giật khi click liên tục
-    if (particles.length > 2500) {
-        particles.splice(0, particles.length - 2500);
-    }
+function createExplosion(x,y,color=randomColor()) {
+    if(reduced || document.hidden || document.querySelector("dialog[open]")) return;
+    const amount=Math.round((mobile?48:90)*quality);
+    for(let i=0;i<amount;i++) particles.push(new Particle(x,y,color));
+    capParticles();
 }
-
-
-// ========================================
-// 6. VÒNG LẶP ANIMATION
-// ========================================
-
-function animate() {
-    if (reduced) return;
-
-    // Làm mờ dần các vệt pháo hoa cũ
-    ctx.globalCompositeOperation = "destination-out";
-
-    ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
-
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.globalCompositeOperation = "lighter";
-
-    rockets.forEach(rocket => {
-
-        rocket.update();
-        rocket.draw();
-    });
-
-    rockets = rockets.filter(rocket => !rocket.exploded);
-
-    particles.forEach(particle => {
-
-        particle.update();
-        particle.draw();
-    });
-
-    particles = particles.filter(particle => particle.alpha > 0);
-
-    requestAnimationFrame(animate);
-}
-
-animate();
-
-
-// ========================================
-// 7. TỰ ĐỘNG BẮN PHÁO HOA
-// ========================================
-
 function launchRandomRocket() {
-    if (reduced || document.hidden) return;
-
-    const x = Math.random() * canvas.width;
-
-    const y = Math.random() * canvas.height * 0.55
-              + canvas.height * 0.08;
-
-    rockets.push(new Rocket(x, y));
+    if(reduced || document.hidden || document.querySelector("dialog[open]")) return;
+    if(rockets.length>= (mobile?5:9)) return;
+    rockets.push(new Rocket(Math.random()*width,Math.random()*height*.55+height*.08));
 }
-
-setInterval(() => {
-
-    if (!document.hidden && !document.querySelector("dialog[open]")) {
-        launchRandomRocket();
+function animate(now) {
+    if(!running) return;
+    frameId=requestAnimationFrame(animate);
+    if(!lastFrame) {lastFrame=now;return;}
+    const elapsed=now-lastFrame;
+    if(elapsed<12) return; // Giữ tối đa khoảng 60 fps trên màn hình 120Hz.
+    lastFrame=now;
+    const dt=Math.min(3,elapsed/(1000/60));
+    // Chỉ hạ độ phân giải và số hạt nếu frame thực tế chậm liên tục.
+    sampleMs+=elapsed; sampleFrames++;
+    if(sampleMs>=2400) {
+        const fps=sampleFrames*1000/sampleMs;
+        if(fps<42) slowWindows++; else slowWindows=0;
+        if((slowWindows>=2 || fps<27) && quality>.58) {
+            quality=Math.max(.58,quality-.14);
+            document.documentElement.classList.toggle("fx-lite",quality<.85);
+            resizeCanvas();capParticles();slowWindows=0;
+        }
+        sampleMs=0;sampleFrames=0;
     }
-
-}, 1000);
-
+    if(now-lastRocket>(mobile?1350:1000)/quality) {launchRandomRocket();lastRocket=now;}
+    // Không repaint nếu canvas đã trống.
+    const hasEffects=particles.length>0 || rockets.length>0;
+    if(!hasEffects && !hadEffects) return;
+    hadEffects=hasEffects;
+    ctx.globalAlpha=1;
+    ctx.clearRect(0,0,width,height);
+    for(let i=rockets.length-1;i>=0;i--) {
+        const r=rockets[i];r.update(dt);
+        if(r.exploded) {rockets[i]=rockets[rockets.length-1];rockets.pop();}
+        else r.draw();
+    }
+    ctx.globalCompositeOperation="lighter";
+    for(let i=particles.length-1;i>=0;i--) {
+        const p=particles[i];p.update(dt);
+        if(p.alpha<=0) {particles[i]=particles[particles.length-1];particles.pop();}
+        else {
+            // Vệt sáng ngắn, không cần destination-out toàn canvas.
+            if(quality>.7) {
+                ctx.globalAlpha=p.alpha*.24;
+                const r=p.size*1.2;
+                ctx.drawImage(p.image,p.x-p.vx*2-r,p.y-p.vy*2-r,r*2,r*2);
+            }
+            p.draw();
+        }
+    }
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+}
+function syncAnimation() {
+    const pause = reduced || document.hidden || !!document.querySelector("dialog[open]");
+    document.documentElement.classList.toggle("fx-paused",pause);
+    if(pause) {
+        running=false;cancelAnimationFrame(frameId);
+        particles.length=0;rockets.length=0;
+        ctx.clearRect(0,0,width,height);
+    } else if(!running) {
+        running=true;lastFrame=0;sampleMs=0;sampleFrames=0;slowWindows=0;
+        lastRocket=performance.now();
+        frameId=requestAnimationFrame(animate);
+    }
+}
+document.addEventListener("visibilitychange",syncAnimation);
+syncAnimation();
 
 // ========================================
 // 8. CLICK CHUỘT ĐỂ BẮN PHÁO HOA
@@ -325,68 +258,21 @@ const newYear = new Date(
     "2027-01-01T00:00:00+07:00"
 ).getTime();
 
+// Đồng hồ đã ẩn; chỉ cần tự bắn pháo hoa lúc giao năm.
 let celebrated = false;
-
-function updateCountdown() {
-
-    const now = Date.now();
-
-    const distance = newYear - now;
-
-    if (distance <= 0) {
-
-        if (!celebrated) {
-
-            celebrated = true;
-
-            document.getElementById("countdown").innerHTML = `
-                <h2 style="color: #ffdb83;">
-                    ✦ Chúc mừng năm mới ✦
-                </h2>
-            `;
-
-            fireworksShow();
-            
-        }
-
-        return;
+function checkNewYear() {
+    if (celebrated || document.hidden) return;
+    const remaining = newYear - Date.now();
+    if (remaining <= 0) {
+        celebrated = true;
+        fireworksShow();
+    } else {
+        setTimeout(checkNewYear,Math.min(remaining,2147483647));
     }
-
-    const days = Math.floor(
-        distance / (1000 * 60 * 60 * 24)
-    );
-
-    const hours = Math.floor(
-        (distance / (1000 * 60 * 60)) % 24
-    );
-
-const minutes = Math.floor(
-    distance / (1000 * 60)
-);
-
-    const seconds = Math.floor(
-        (distance / 1000) % 60
-    );
-
-    document.getElementById("days").textContent =
-        String(days).padStart(2, "0");
-
-    document.getElementById("hours").textContent =
-        String(hours).padStart(2, "0");
-
-    document.getElementById("minutes").textContent =
-        String(minutes).padStart(2, "0");
-
-    document.getElementById("seconds").textContent =
-        String(seconds).padStart(2, "0");
 }
+checkNewYear();
+document.addEventListener("visibilitychange",checkNewYear);
 
-updateCountdown();
-
-setInterval(updateCountdown, 1000);
-
-
-// ========================================
 // Lời chúc cố định nằm trong index.html
 const letter = document.getElementById("wishText");
 const hint = document.querySelector(".ornament");
@@ -403,6 +289,7 @@ new ResizeObserver(updateHint).observe(letter);
 const giftModal = document.getElementById("giftModal");
 document.getElementById("openGift").addEventListener("click", () => {
     giftModal.showModal();
+    syncAnimation();
     letter.scrollTop = 0;
     updateHint();
     if (reduced) return;
@@ -424,7 +311,7 @@ giftModal.addEventListener("click", event => {
     if (event.clientX < r.left || event.clientX > r.right ||
         event.clientY < r.top || event.clientY > r.bottom) giftModal.close();
 });
-giftModal.onclose = () => giftModal.querySelectorAll("i").forEach(ray => ray.remove());
+giftModal.onclose = () => { giftModal.querySelectorAll("i").forEach(ray => ray.remove()); syncAnimation(); };
 
 // Cánh đào rơi chéo từ phía trên bên phải, phân bố đều ngay khi mở trang.
 if (!reduced) {
@@ -487,7 +374,7 @@ function createShootingStar() {
 
 setInterval(() => {
 
-    if (!document.hidden && !document.querySelector("dialog[open]")) {
+    if (!reduced && running) {
         createShootingStar();
     }
 
@@ -503,7 +390,7 @@ document.addEventListener("mousemove", (event) => {
 
     const now = Date.now();
 
-    if (now - lastDustTime < 35) {
+    if (reduced || mobile || !running || quality < .85 || now - lastDustTime < 75) {
         return;
     }
 
@@ -544,6 +431,7 @@ document.addEventListener("mousemove", (event) => {
 
 function createHeartFirework(x, y) {
 
+    if (reduced || !running) return;
     const heartColors = [
         "#ff1744",
         "#ff4081",
@@ -558,7 +446,7 @@ function createHeartFirework(x, y) {
 
     for (let i = 0; i < 80; i++) {
 
-        const angle = (i / 180) * Math.PI * 2;
+        const angle = (i / 80) * Math.PI * 2;
 
         const heartX =
             16 * Math.pow(Math.sin(angle), 3);
@@ -587,6 +475,7 @@ function createHeartFirework(x, y) {
 
         particles.push(particle);
     }
+    capParticles();
 }
 
 document.addEventListener("dblclick", (event) => {
@@ -675,258 +564,71 @@ document.querySelectorAll(".firecracker-string")
         container.appendChild(group);
     });
 
-    // ========================================
-// HIỆU ỨNG MÂY CHE MẶT TRĂNG
-// ========================================
-
+// Ánh trăng: raster hóa hình mây một lần, tra cứu vùng che theo lưới nhỏ.
 (() => {
-
     const moon = document.querySelector(".moon");
-
-    const clouds = document.querySelectorAll(".sky-cloud");
-
-    if (!moon || clouds.length === 0) {
-        return;
+    const clouds = [...document.querySelectorAll(".sky-cloud")];
+    const shape = document.querySelector("#asianCloud path");
+    if(!moon || !shape || !clouds.length) return;
+    const map = document.createElement("canvas");
+    map.width=400;map.height=160;
+    const g=map.getContext("2d");
+    g.fill(new Path2D(shape.getAttribute("d")));
+    const pixels=g.getImageData(0,0,400,160).data;
+    const points=[];
+    for(let x=0;x<8;x++) for(let y=0;y<8;y++) {
+        const px=(x+.5)/8,py=(y+.5)/8;
+        if((px-.5)**2+(py-.5)**2<=.25) points.push([px,py]);
     }
-
-    // Lấy đường viền thân mây bên trong SVG
-    const cloudShape = document.querySelector(
-        "#asianCloud path"
-    );
-
-    if (!cloudShape) {
-        return;
-    }
-
-    // Tạo hình dạng mây để kiểm tra điểm giao
-    const cloudPath = new Path2D(
-        cloudShape.getAttribute("d")
-    );
-
-    const checkCanvas = document.createElement("canvas");
-
-    const checkContext = checkCanvas.getContext("2d");
-
-    // ========================================
-    // TẠO CÁC ĐIỂM KIỂM TRA TRÊN MẶT TRĂNG
-    // ========================================
-
-    const samplePoints = [];
-
-    const resolution = 16;
-
-    for (let x = 0; x < resolution; x++) {
-
-        for (let y = 0; y < resolution; y++) {
-
-            const px = (x + 0.5) / resolution;
-            const py = (y + 0.5) / resolution;
-
-            const dx = px - 0.5;
-            const dy = py - 0.5;
-
-            // Chỉ lấy những điểm nằm trong hình tròn
-
-            if (dx * dx + dy * dy <= 0.25) {
-
-                samplePoints.push({
-                    x: px,
-                    y: py
-                });
-            }
-        }
-    }
-
-    // ========================================
-    // CẬP NHẬT ÁNH SÁNG MẶT TRĂNG
-    // ========================================
-
+    const info=clouds.map(el=>({
+        el, density:parseFloat(getComputedStyle(el).opacity)||.4,
+        flipped:el.matches(".cloud-right,.cloud-small-right,.cloud-extra-right"),
+        last:-1
+    }));
+    const coverage=new Float32Array(points.length);
+    let lastDim=-1;
     function updateMoonLight() {
-
-        if (document.hidden) {
-            return;
-        }
-
-        const moonRect = moon.getBoundingClientRect();
-
-        const moonCenterX =
-            moonRect.left + moonRect.width / 2;
-
-        const moonCenterY =
-            moonRect.top + moonRect.height / 2;
-
-        const coveredPoints =
-            new Array(samplePoints.length).fill(0);
-
-        clouds.forEach(cloud => {
-
-            const cloudRect = cloud.getBoundingClientRect();
-
-            if (!cloudRect.width || !cloudRect.height) {
-                return;
+        if(!running) return;
+        const m=moon.getBoundingClientRect(), cx=m.left+m.width/2,cy=m.top+m.height/2;
+        // Đọc tất cả vị trí trước khi thay đổi bất kỳ style nào.
+        const rects=info.map(c=>c.el.getBoundingClientRect());
+        coverage.fill(0);
+        info.forEach((c,i)=>{
+            const r=rects[i]; if(!r.width||!r.height) return;
+            const dx=Math.max(r.left-cx,0,cx-r.right),dy=Math.max(r.top-cy,0,cy-r.bottom);
+            const distance=Math.hypot(dx,dy);
+            const proximity=Math.max(0,1-distance/(m.width*1.5));
+            const glow=Math.round(proximity*10)/10;
+            if(c.last!==glow) {
+                c.last=glow;
+                c.el.style.opacity=String(Math.min(1,c.density*(1+glow*.32)));
             }
-
-            const cloudStyle = getComputedStyle(cloud);
-
-            const cloudOpacity =
-                parseFloat(cloudStyle.opacity) || 0;
-
-            // Xác định mây có bị lật ngang không
-
-            const isFlipped =
-                cloud.classList.contains("cloud-right") ||
-                cloud.classList.contains("cloud-small-right") ||
-                cloud.classList.contains("cloud-extra-right");
-
-            // Khoảng cách từ tâm trăng đến khung mây
-
-            const distanceX = Math.max(
-                cloudRect.left - moonCenterX,
-                0,
-                moonCenterX - cloudRect.right
-            );
-
-            const distanceY = Math.max(
-                cloudRect.top - moonCenterY,
-                0,
-                moonCenterY - cloudRect.bottom
-            );
-
-            const distance = Math.hypot(
-                distanceX,
-                distanceY
-            );
-
-            // ========================================
-            // ÁNH TRĂNG CHIẾU LÊN VIỀN MÂY
-            // ========================================
-
-            const lightRange = moonRect.width * 1.5;
-
-            const proximity = Math.max(
-                0,
-                1 - distance / lightRange
-            );
-
-            const cloudBrightness =
-                1 + proximity * 0.4;
-
-            const cloudGlow =
-                0.2 + proximity * 0.4;
-
-            cloud.style.setProperty(
-                "--cloud-brightness",
-                cloudBrightness.toFixed(2)
-            );
-
-            cloud.style.setProperty(
-                "--cloud-glow",
-                cloudGlow.toFixed(2)
-            );
-
-            // Nếu mây ở xa thì bỏ qua
-
-            if (distance > moonRect.width / 2) {
-                return;
-            }
-
-            // ========================================
-            // TÍNH DIỆN TÍCH MÂY CHE MẶT TRĂNG
-            // ========================================
-
-            samplePoints.forEach((point, index) => {
-
-                const screenX =
-                    moonRect.left + point.x * moonRect.width;
-
-                const screenY =
-                    moonRect.top + point.y * moonRect.height;
-
-                // Quy đổi tọa độ màn hình sang SVG
-                // viewBox của mây là 0 0 400 160
-
-                let svgX =
-                    (screenX - cloudRect.left)
-                    / cloudRect.width * 400;
-
-                const svgY =
-                    (screenY - cloudRect.top)
-                    / cloudRect.height * 160;
-
-                if (isFlipped) {
-                    svgX = 400 - svgX;
-                }
-
-                // Kiểm tra điểm có nằm trong thân mây
-
-                if (
-                    checkContext.isPointInPath(
-                        cloudPath,
-                        svgX,
-                        svgY
-                    )
-                ) {
-
-                    const density = Math.min(
-                        1,
-                        cloudOpacity * 1.4
-                    );
-
-                    // Cộng dồn khi nhiều lớp mây che nhau
-
-                    coveredPoints[index] =
-                        1 - (1 - coveredPoints[index])
-                        * (1 - density);
-                }
+            if(distance>m.width/2) return;
+            points.forEach(([px,py],k)=>{
+                let x=(m.left+px*m.width-r.left)/r.width*400;
+                const y=(m.top+py*m.height-r.top)/r.height*160;
+                if(c.flipped)x=400-x;
+                const ix=Math.floor(x),iy=Math.floor(y);
+                if(ix<0||ix>=400||iy<0||iy>=160) return;
+                const mask=pixels[(iy*400+ix)*4+3]/255;
+                const density=Math.min(1,c.density*1.4)*mask;
+                coverage[k]=1-(1-coverage[k])*(1-density);
             });
         });
-
-        // ========================================
-        // TỶ LỆ CHE PHỦ TỪ 0 ĐẾN 1
-        // ========================================
-
-        const coverage = coveredPoints.reduce(
-            (sum, value) => sum + value,
-            0
-        ) / samplePoints.length;
-
-        // ========================================
-        // ĐIỀU CHỈNH ĐỘ SÁNG MẶT TRĂNG
-        // ========================================
-
-        const brightness = 1.15 - coverage * 0.60;
-
-        const blur = coverage * 1.8;
-
-        const glow = 0.75 - coverage * 0.55;
-
-        const halo = 0.35 - coverage * 0.27;
-
-        moon.style.setProperty(
-            "--moon-brightness",
-            brightness.toFixed(3)
-        );
-
-        moon.style.setProperty(
-            "--moon-blur",
-            blur.toFixed(2) + "px"
-        );
-
-        moon.style.setProperty(
-            "--moon-glow",
-            glow.toFixed(3)
-        );
-
-        moon.style.setProperty(
-            "--moon-halo",
-            halo.toFixed(3)
-        );
+        const dim=Math.round(coverage.reduce((a,b)=>a+b,0)/points.length*24)/24;
+        if(dim!==lastDim) {
+            lastDim=dim;
+            moon.style.opacity=String(1-dim*.54);
+        }
     }
-
-    // Kiểm tra 10 lần mỗi giây
-
-    setInterval(updateMoonLight, 100);
-
+    setInterval(updateMoonLight,300);
     updateMoonLight();
-
+    let timer;
+    window.addEventListener("resize",()=>{
+        clearTimeout(timer);
+        timer=setTimeout(()=>{
+            info.forEach(c=>{c.el.style.opacity="";c.density=parseFloat(getComputedStyle(c.el).opacity)||.4;c.last=-1;});
+            updateMoonLight();
+        },180);
+    });
 })();
