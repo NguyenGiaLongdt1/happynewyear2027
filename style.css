@@ -2119,30 +2119,33 @@ body:has(dialog[open]) {overflow:hidden}
     #nui-vang::after {animation:none}
 }
 
-/* ===== V9: Mobile-first, chỉ Canvas vẽ động thường xuyên ===== */
-#stars {animation:none!important}
+
+/* V10: giữ SVG sắc nét, chuyển động cả lớp bằng transform. */
 #fireworks {pointer-events:none;z-index:1}
-.cloud-sky,.cloud-sky *, .tet-decoration,.tet-decoration *,
-.container,.container *, .designer-credit,.designer-credit *,
-#nui-vang,#nui-vang *,#nui-vang::after,.petals,.petals * {
-    animation:none!important;
-    will-change:auto!important;
-}
-.canvas-clouds .cloud-sky {visibility:hidden}
-.sky-cloud {transform:none!important;filter:none!important;transition:none!important}
-.cloud-right,.cloud-small-right,.cloud-extra-right {transform:scaleX(-1)!important}
+.sky-cloud {filter:none!important;transition:none!important;will-change:transform}
 .tet-decoration {z-index:2}
-.guardian .trace,.wish-shine,.petals,#nui-vang i {display:none!important}
-.moon {transition:opacity .35s ease-out;filter:none!important}
-.year span {filter:none; text-shadow:none}
-.star {box-shadow:none}
-.gift-card[open] {animation:v9-reveal .18s ease-out}
+.decoration-left,.decoration-right {transform-origin:top center;will-change:transform}
+.decoration-left {animation:v10-left 5.5s ease-in-out infinite}
+.decoration-right {animation:v10-right 6.5s ease-in-out infinite}
+@keyframes v10-left {0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes v10-right {0%,100%{transform:scaleX(-1) rotate(2deg)}50%{transform:scaleX(-1) rotate(-2deg)}}
+.hanging-lantern,.lantern-body,.lantern-tassel,.firecracker-string,.cracker-spark {animation:none!important;will-change:auto}
+.guardian {animation:guard 5s ease-in-out infinite;will-change:transform}
+.guardian .raise {animation:none;transform:none}
+.guardian .trace {opacity:0;animation:none}
+.petals {display:none!important}
+.year span {animation:none}
+.wish-button {animation:none}
+.wish-shine {animation:wishShine 6s ease-in-out infinite}
+.gift-card[open] {animation:v10-reveal .25s ease-out}
 .gift-card .raise,.gift-card .trace,.gift-card .message {animation:none!important}
 .gift-card .trace {display:none}
-.gift-card::backdrop {backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-@keyframes v9-reveal {from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.gift-card[open]{animation:none}}
-/* Hiệu ứng xuất hiện linh vật trong thiệp chỉ chạy một lần khi mở. */
-.gift-card[open] .crest {animation:v9-crest .32s ease-out both}
-@keyframes v9-crest {from{opacity:.3;transform:translateY(10px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
-@media(prefers-reduced-motion:reduce){.gift-card[open] .crest{animation:none}}
+.gift-card[open] .crest {animation:v10-crest .4s ease-out both}
+@keyframes v10-reveal {from{opacity:0}to{opacity:1}}
+@keyframes v10-crest {from{opacity:.35;transform:translateY(10px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+.fx-lite .guardian,.fx-lite .decoration-left,.fx-lite .decoration-right,.fx-lite .wish-shine,.fx-lite .wish-icon {animation-play-state:paused!important}
+.fx-lite #nui-vang::after {animation:none}
+.fx-paused .decoration-left,.fx-paused .decoration-right,.fx-paused .guardian,.fx-paused .sky-cloud {animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+    *,*::before,*::after {animation:none!important;transition:none!important}
+}

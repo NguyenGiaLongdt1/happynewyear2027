@@ -1,8 +1,96 @@
-// V9 - mobile-first: một vòng render Canvas, không animation DOM liên tục.
+// Sprite batch renderer: WebGL if available; Canvas 2D at original resolution otherwise.
+function createSkyRenderer(element) {
+    const attrs={alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:"high-performance"};
+    let canvas=element,gl=null;
+    try{gl=canvas.getContext("webgl",attrs)||canvas.getContext("experimental-webgl",attrs);}catch(e){}
+    function fallback() {
+        if(gl){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;try{gl.getExtension("WEBGL_lose_context")?.loseContext();}catch(e){}gl=null;}
+        const g=canvas.getContext("2d",{alpha:true});
+        let w=1,h=1,dirty=null,area=null;
+        return {kind:"Canvas2D",canvas,clouds:false,
+            resize(x,y){w=x;h=y;canvas.width=Math.max(1,Math.round(x));canvas.height=Math.max(1,Math.round(y));g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);dirty=null;},
+            begin(){if(dirty)g.clearRect(dirty[0],dirty[1],dirty[2]-dirty[0],dirty[3]-dirty[1]);area=null;},
+            draw(img,x,y,ww,hh,a){
+                if(!img||a<=0||x+ww<0||y+hh<0||x>w||y>h)return;
+                g.globalAlpha=a;g.drawImage(img,x,y,ww,hh);
+                const l=Math.floor(x)-2,t=Math.floor(y)-2,r=Math.ceil(x+ww)+2,b=Math.ceil(y+hh)+2;
+                if(!area)area=[l,t,r,b];else{area[0]=Math.min(area[0],l);area[1]=Math.min(area[1],t);area[2]=Math.max(area[2],r);area[3]=Math.max(area[3],b);}
+            },
+            end(){g.globalAlpha=1;dirty=area;}
+        };
+    }
+    if(!gl)return fallback();
+    try{
+        const debug=gl.getExtension("WEBGL_debug_renderer_info");
+        const name=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+        if(/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(name))return fallback();
+    }catch(e){}
+    try{
+        function compile(type,source){
+            const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+            if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));
+            return shader;
+        }
+        const vs=compile(gl.VERTEX_SHADER,`attribute vec2 a_pos;attribute vec2 a_uv;attribute float a_alpha;
+            uniform vec2 u_size;varying vec2 v_uv;varying float v_alpha;
+            void main(){vec2 p=a_pos/u_size*2.0-1.0;gl_Position=vec4(p.x,-p.y,0.0,1.0);v_uv=a_uv;v_alpha=a_alpha;}`);
+        const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D u_atlas;
+            varying vec2 v_uv;varying float v_alpha;
+            void main(){gl_FragColor=texture2D(u_atlas,v_uv)*v_alpha;}`);
+        const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+        if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+        const vert=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vert);
+        const data=new Float32Array(4096*6*5);
+        gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
+        for(const [name,size,offset] of [["a_pos",2,0],["a_uv",2,8],["a_alpha",1,16]]){
+            const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,20,offset);
+        }
+        const uSize=gl.getUniformLocation(program,"u_size");
+        const atlas=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,atlas);
+        const W=2048,H=1024;
+        if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<W)throw new Error("Texture size insufficient");
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
+        const slots=new Map();let ax=2,ay=2,rowH=0,n=0,ww=1,hh=1;
+        function slot(img){
+            if(slots.has(img))return slots.get(img);
+            const w=img.width,h=img.height;
+            if(ax+w+2>W){ax=2;ay+=rowH+4;rowH=0;}
+            if(ay+h+2>H)return null;
+            gl.texSubImage2D(gl.TEXTURE_2D,0,ax,ay,gl.RGBA,gl.UNSIGNED_BYTE,img);
+            const v=[ax/W,ay/H,(ax+w)/W,(ay+h)/H];slots.set(img,v);ax+=w+4;rowH=Math.max(rowH,h);return v;
+        }
+        function point(x,y,u,v,a){data[n++]=x;data[n++]=y;data[n++]=u;data[n++]=v;data[n++]=a;}
+        return {kind:"WebGL",canvas,clouds:true,
+            resize(x,y){
+                ww=x;hh=y;const max=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+                const d=Math.min(window.devicePixelRatio||1,3,max/x,max/y,Math.sqrt(6500000/(x*y)));
+                canvas.width=Math.max(1,Math.round(x*d));canvas.height=Math.max(1,Math.round(y*d));
+                gl.viewport(0,0,canvas.width,canvas.height);gl.uniform2f(uSize,x,y);
+            },
+            begin(){n=0;gl.clear(gl.COLOR_BUFFER_BIT);},
+            draw(img,x,y,w,h,a,flip=false){
+                if(!img||a<=0||n+30>data.length||x+w<0||y+h<0||x>ww||y>hh)return;
+                const v=slot(img);if(!v)return;
+                const [l,t,r,b]=v,u0=flip?r:l,u1=flip?l:r;
+                point(x,y,u0,t,a);point(x+w,y,u1,t,a);point(x,y+h,u0,b,a);
+                point(x,y+h,u0,b,a);point(x+w,y,u1,t,a);point(x+w,y+h,u1,b,a);
+            },
+            end(){if(n){gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,n));gl.drawArrays(gl.TRIANGLES,0,n/5);}},
+            fallback
+        };
+    }catch(e){return fallback();}
+}
+
+// V10 - WebGL high-DPI, Canvas 2D dự phòng.
 // Không cần framework/CDN. Các hình trang trí được tái sử dụng từ HTML.
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const canvas = document.getElementById("fireworks");
-const ctx = canvas.getContext("2d", {alpha:true});
+let renderer=createSkyRenderer(document.getElementById("fireworks"));
+let canvas=renderer.canvas;
 const moon = document.querySelector(".moon");
 const giftModal = document.getElementById("giftModal");
 const letter = document.getElementById("wishText");
@@ -13,24 +101,24 @@ let width=1,height=1,quality=1, running=false,frameId=0,last=0,next=0;
 let elapsedScene=0,nextRocket=0,nextMeteor=0,nextMoon=0, moonRect=null;
 let clouds=[], petals=[], stars=[], particles=[], rockets=[], meteor=null;
 let cloudSprites=null, cloudMask=null, lastMoon=-1, statsTime=0, statsFrames=0;
-let drawCount=0, renderFPS=0, resizeTimer, slowWindows=0;
+let drawCount=0, renderFPS=0, resizeTimer, slowWindows=0,gpuBad=0;
 const colors=["#FFD700","#FF4D6D","#00E5FF","#FF8C00","#C77DFF","#00FF99","#FFFFFF","#FF69B4"];
 const spriteMap=new Map();
 const random=(a,b)=>a+Math.random()*(b-a);
 function sprite(color) {
     if(!spriteMap.has(color)){
-        const c=document.createElement("canvas");c.width=c.height=20;
-        const g=c.getContext("2d"), grad=g.createRadialGradient(10,10,0,10,10,10);
+        const c=document.createElement("canvas");c.width=c.height=48;
+        const g=c.getContext("2d"), grad=g.createRadialGradient(24,24,0,24,24,24);
         grad.addColorStop(0,"#fff9e2");grad.addColorStop(.27,color);
         grad.addColorStop(.6,color+"88");grad.addColorStop(1,color+"00");
-        g.fillStyle=grad;g.fillRect(0,0,20,20);spriteMap.set(color,c);
+        g.fillStyle=grad;g.fillRect(0,0,48,48);spriteMap.set(color,c);
     }
     return spriteMap.get(color);
 }
 const petalSprites=Array.from({length:16},(_,i)=>{
-    const c=document.createElement("canvas");c.width=c.height=48;
+    const c=document.createElement("canvas");c.width=c.height=96;
     const g=c.getContext("2d");
-    g.translate(24,24);g.rotate(i*Math.PI/8);g.scale(.42+.58*Math.abs(Math.cos(i*Math.PI/8)),1);
+    g.scale(2,2);g.translate(24,24);g.rotate(i*Math.PI/8);g.scale(.42+.58*Math.abs(Math.cos(i*Math.PI/8)),1);
     const gr=g.createLinearGradient(-10,-14,10,16);
     gr.addColorStop(0,"#ffe0dd");gr.addColorStop(.45,"#ffa2b9");gr.addColorStop(1,"#d34678");
     g.fillStyle=gr;g.beginPath();g.moveTo(0,-10);
@@ -40,27 +128,12 @@ const petalSprites=Array.from({length:16},(_,i)=>{
 function loadClouds(){
     const symbol=document.getElementById("asianCloud");
     if(!symbol)return;
-    const defs=symbol.parentElement;
-    const gradients=[...defs.children].filter(el=>el!==symbol).map(el=>el.outerHTML).join("");
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160"><defs>'+gradients+'</defs>'+symbol.innerHTML+'</svg>';
-    const img=new Image();
-    img.onload=()=>{
-        cloudSprites=[false,true].map(flip=>{
-            const c=document.createElement("canvas");c.width=400;c.height=160;
-            const g=c.getContext("2d");
-            if(flip){g.translate(400,0);g.scale(-1,1);}
-            g.drawImage(img,0,0);return c;
-        });
-        const mask=document.createElement("canvas");mask.width=400;mask.height=160;
-        const g=mask.getContext("2d");
-        if(typeof Path2D!=="undefined"){
-            g.fill(new Path2D(symbol.querySelector("path").getAttribute("d")));
-            cloudMask=g.getImageData(0,0,400,160).data;
-        }
-        root.classList.add("canvas-clouds");drawScene();
-    };
-    // Fallback: nếu tải sprite thất bại, các mây SVG tĩnh vẫn hiển thị.
-    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+    const mask=document.createElement("canvas");mask.width=400;mask.height=160;
+    const g=mask.getContext("2d");
+    if(typeof Path2D!=="undefined"){
+        g.fill(new Path2D(symbol.querySelector("path").getAttribute("d")));
+        cloudMask=g.getImageData(0,0,400,160).data;
+    }
 }
 function prepareScene(){
     width=window.innerWidth;height=window.innerHeight;
@@ -74,10 +147,10 @@ function prepareScene(){
     });
     stars=Array.from({length:mobile?46:90},()=>({x:Math.random()*width,y:Math.random()*height,r:random(.6,1.7),a:random(.28,.86)}));
     // Sao nền tĩnh, tự động vẽ lại chỉ khi kích thước màn hình thay đổi.
-    const base=document.createElement("canvas");base.width=width;base.height=height;
-    const g=base.getContext("2d");g.fillStyle="white";
+    const base=document.createElement("canvas");const d=Math.min(3,window.devicePixelRatio||1);base.width=Math.round(width*d);base.height=Math.round(height*d);
+    const g=base.getContext("2d");g.scale(d,d);g.fillStyle="white";
     for(const s of stars){
-        g.globalAlpha=s.a;g.fillRect(s.x,s.y,s.r*1.4,s.r*1.4);
+        g.globalAlpha=s.a;g.beginPath();g.arc(s.x,s.y,s.r*.7,0,Math.PI*2);g.fill();
     }
     const sky=document.getElementById("stars");sky.replaceChildren(base);
     base.style.cssText="display:block;width:100%;height:100%;";
@@ -88,17 +161,10 @@ function prepareScene(){
     resizeBuffer();
     drawScene();
 }
-function resizeBuffer(){
-    // Giới hạn số pixel thay vì dùng devicePixelRatio 2/3 của điện thoại.
-    const maxPixels=mobile?145000:380000;
-    const scale=Math.min(mobile?.72:.9,Math.sqrt(maxPixels/(width*height)))*quality;
-    canvas.width=Math.max(1,Math.round(width*scale));
-    canvas.height=Math.max(1,Math.round(height*scale));
-    ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
-}
+function resizeBuffer(){renderer.resize(width,height);}
 function createExplosion(x,y,color=colors[Math.floor(Math.random()*colors.length)],heart=false){
     if(!running||reduced)return;
-    const n=Math.max(18,Math.round((heart?60:mobile?35:65)*quality));
+    const n=Math.max(18,Math.round((heart?90:mobile?52:90)*quality));
     const im=sprite(color);
     for(let i=0;i<n;i++){
         const a=heart?i/n*Math.PI*2:random(0,Math.PI*2),speed=random(55,260);
@@ -106,18 +172,18 @@ function createExplosion(x,y,color=colors[Math.floor(Math.random()*colors.length
         if(heart){vx=16*Math.sin(a)**3*12;vy=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*12;}
         particles.push({x,y,vx,vy,life:random(.7,1.5),age:0,size:random(4,8),im});
     }
-    const limit=Math.floor((mobile?155:310)*quality);
+    const limit=Math.floor((mobile?260:500)*quality);
     if(particles.length>limit)particles.splice(0,particles.length-limit);
 }
 function launchRandomRocket(){
-    if(!running||rockets.length>=(mobile?2:4))return;
+    if(!running||rockets.length>=(mobile?4:6))return;
     const x=random(width*.08,width*.92),y=random(height*.10,height*.53);
     const color=colors[Math.floor(Math.random()*colors.length)];
     rockets.push({x,y:height,target:y,speed:random(470,650),color,im:sprite(color)});
 }
 function update(dt){
     elapsedScene+=dt;
-    if(elapsedScene>nextRocket){launchRandomRocket();nextRocket=elapsedScene+(mobile?1.65:1.15)/quality;}
+    if(elapsedScene>nextRocket){launchRandomRocket();nextRocket=elapsedScene+(mobile?1.35:1.0)/quality;}
     if(elapsedScene>nextMeteor){meteor={x:random(-width*.1,width*.55),y:random(0,height*.28),age:0};nextMeteor=elapsedScene+random(4,7);}
     if(meteor){meteor.age+=dt;meteor.x+=dt*230;meteor.y+=dt*105;if(meteor.age>1.5)meteor=null;}
     for(let i=rockets.length-1;i>=0;i--){
@@ -132,7 +198,9 @@ function update(dt){
     }
 }
 function moonLight(){
-    if(!cloudMask||!moonRect||!cloudSprites)return;
+    if(!cloudMask||!moonRect)return;
+    const rects=[...document.querySelectorAll(".sky-cloud")].map(el=>el.getBoundingClientRect());
+    clouds.forEach((c,i)=>{const r=rects[i];if(r){c.sx=r.left;c.sy=r.top;c.w=r.width;c.h=r.height;}});
     // Dùng tọa độ đã lưu, không query layout trong vòng animation.
     let sum=0,total=0;
     for(let i=0;i<5;i++)for(let j=0;j<5;j++){
@@ -151,49 +219,43 @@ function moonLight(){
     if(dim!==lastMoon){lastMoon=dim;moon.style.opacity=String(1-dim*.5);}
 }
 function drawScene(){
-    if(!ctx)return;
-    ctx.globalAlpha=1;ctx.clearRect(0,0,width,height);
-    if(cloudSprites)for(const c of clouds){
-        const wave=(1+Math.sin(elapsedScene*Math.PI*2/c.period+c.phase))/2;
-        c.sx=c.x+(c.flip?-1:1)*(mobile?44:60)*wave;
-        c.sy=c.y+Math.sin(elapsedScene*.42+c.phase)*3;
-        ctx.globalAlpha=c.opacity;
-        ctx.drawImage(cloudSprites[c.flip?1:0],c.sx,c.sy,c.w,c.h);
-    }
-    if(reduced){ctx.globalAlpha=1;return;}
-    ctx.fillStyle="#fff6d4";
-    // Một ít sao lấp lánh trên lớp Canvas; không tạo thêm HTML.
-    for(let i=0;i<Math.min(8,stars.length);i++){
-        const s=stars[i];ctx.globalAlpha=.12+.45*(1+Math.sin(elapsedScene*1.7+i))/2;
+    renderer.begin();
+    if(reduced){renderer.end();return;}
+    const white=sprite("#FFFFFF");
+    for(let i=0;i<Math.min(10,stars.length);i++){
+        const s=stars[i];
         if(moonRect&&s.x>=moonRect.left&&s.x<=moonRect.right&&s.y>=moonRect.top&&s.y<=moonRect.bottom)continue;
-        ctx.fillRect(s.x,s.y,2,2);
+        renderer.draw(white,s.x-2,s.y-2,4,4,.2+.5*(1+Math.sin(elapsedScene*1.7+i))/2);
     }
     if(meteor){
-        ctx.globalAlpha=Math.sin(Math.min(1,meteor.age/1.5)*Math.PI)*.8;
-        ctx.strokeStyle="#f5e4b0";ctx.lineWidth=1.3;ctx.beginPath();
-        ctx.moveTo(meteor.x-45,meteor.y-20);ctx.lineTo(meteor.x,meteor.y);ctx.stroke();
+        const alpha=Math.sin(Math.min(1,meteor.age/1.5)*Math.PI)*.8;
+        for(let i=0;i<7;i++)renderer.draw(white,meteor.x-i*5,meteor.y-i*2.3,4,4,alpha*(1-i/8));
     }
     for(const c of petals){
         const t=(elapsedScene/c.duration+c.phase)%1;
         const x=((c.x+1.6-c.drift*t)%1.7)*width-width*.15;
         const y=-30+t*(height+60),i=Math.floor((elapsedScene*3+c.offset*16)%16);
-        ctx.globalAlpha=.62*Math.min(1,t*10,(1-t)*8);
-        ctx.drawImage(petalSprites[i],x-c.size/2,y-c.size/2,c.size,c.size);
+        renderer.draw(petalSprites[i],x-c.size/2,y-c.size/2,c.size,c.size,.78*Math.min(1,t*10,(1-t)*8));
     }
-    for(const r of rockets){ctx.globalAlpha=.85;ctx.drawImage(r.im,r.x-3,r.y-5,6,28);}
+    for(const r of rockets) {
+        // Rõ đầu tên lửa và vệt sáng, dùng sprite độ phân giải cao.
+        renderer.draw(r.im,r.x-3,r.y-4,6,32,.8);
+        renderer.draw(r.im,r.x-4,r.y-4,8,8,1);
+    }
     for(const p of particles){
-        ctx.globalAlpha=Math.max(0,1-p.age/p.life);
-        ctx.drawImage(p.im,p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+        const alpha=Math.max(0,1-p.age/p.life);
+        if(quality>.75)renderer.draw(p.im,p.x-p.vx*.025-p.size/2,p.y-p.vy*.025-p.size/2,p.size,p.size,alpha*.24);
+        renderer.draw(p.im,p.x-p.size/2,p.y-p.size/2,p.size,p.size,alpha);
     }
-    ctx.globalAlpha=1;
-    // Núi giữ dạng SVG tĩnh để nét vàng luôn sắc nét.
+    renderer.end();
 }
+function targetFPS(){return renderer.kind==="WebGL"?(quality>.85?60:quality>.7?45:30):(quality>.85?30:24);}
 function animate(now){
     if(!running)return;
     frameId=requestAnimationFrame(animate);
     if(!last){last=now;next=now;}
     if(now+1<next)return;
-    const interval=1000/(mobile?30:45);
+    const interval=1000/targetFPS();
     const dt=Math.min(.12,Math.max(0,(now-last)/1000));last=now;
     next+=interval;
     if(next<now-interval)next=now+interval;
@@ -203,14 +265,17 @@ function animate(now){
     statsFrames++;
     if(now-statsTime>=2200){
         renderFPS=statsFrames*1000/(now-statsTime);
-        const target=mobile?30:45;
+        const target=targetFPS();
+        gpuBad=renderer.kind==="WebGL"&&renderFPS<23?gpuBad+1:0;
+        if(gpuBad>=2){switchToCanvas();return;}
         slowWindows=renderFPS<target*.78?slowWindows+1:0;
-        if(slowWindows>=1&&quality>.55){quality=Math.max(.55,quality-.15);resizeBuffer();slowWindows=0;}
+        if(slowWindows>=1&&quality>.55){quality=Math.max(.55,quality-.15);slowWindows=0;root.classList.toggle("fx-lite",quality<.85);}
         statsFrames=0;statsTime=now;
     }
 }
 function syncAnimation(){
-    const pause=reduced||document.hidden||giftModal.open||!ctx;
+    const pause=reduced||document.hidden||giftModal.open;
+    root.classList.toggle("fx-paused",pause);
     if(pause){running=false;cancelAnimationFrame(frameId);return;}
     if(!running){running=true;last=0;next=0;statsTime=0;statsFrames=0;frameId=requestAnimationFrame(animate);}
 }
@@ -229,9 +294,18 @@ function scheduleNewYear(){
     if(wait<=0){newYearDone=true;fireworksShow();}
     else newYearTimer=setTimeout(scheduleNewYear,Math.min(wait,2147483647));
 }
+function switchToCanvas(){
+    if(renderer.kind!=="WebGL")return;
+    running=false;cancelAnimationFrame(frameId);
+    renderer=renderer.fallback();canvas=renderer.canvas;
+    quality=1;gpuBad=0;slowWindows=0;root.classList.remove("fx-lite");
+    resizeBuffer();syncAnimation();
+}
 function initScene(){
-    if(!ctx)return;
     prepareScene();loadClouds();syncAnimation();scheduleNewYear();
+    canvas.addEventListener("webglcontextlost",event=>{
+        event.preventDefault();switchToCanvas();
+    },{once:true});
     window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(prepareScene,180);});
     document.addEventListener("visibilitychange",()=>{syncAnimation();scheduleNewYear();});
 }
@@ -261,7 +335,7 @@ document.addEventListener("keydown",event=>{
     if(event.code==="Space"&&!event.repeat&&!event.target.closest("button,dialog")&&running){event.preventDefault();fireworksShow();}
 });
 // Chỉ dùng để đo tại máy, không gửi dữ liệu ra mạng.
-function getEffectStats(){return {renderFPS,drawCount,quality,particles:particles.length,buffer:[canvas.width,canvas.height],running};}
+function getEffectStats(){return {renderFPS,drawCount,quality,particles:particles.length,buffer:[canvas.width,canvas.height],backend:renderer.kind,targetFPS:targetFPS(),running};}
 
 // Trang trí đèn lồng và dây pháo (tạo một lần).
 document.querySelectorAll(".hanging-lantern")
